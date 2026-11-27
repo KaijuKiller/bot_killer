@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Builds release packages into dist/:
 #   Linux:   portable .tar.gz (static musl binary + install.sh), .deb, Arch PKGBUILD (+ .pkg.tar.zst)
-#   Windows: portable .zip and installable setup .exe (NSIS)
+#   Windows: portable .zip and the NSIS installer (setup .exe, shipped inside a .zip)
 # Every package ships LICENSE-MIT, LICENSE-APACHE and THIRD-PARTY-NOTICES.txt.
 #
 # Needs: rustup targets x86_64-unknown-linux-musl + x86_64-pc-windows-gnu,
@@ -83,7 +83,10 @@ done
 (cd "$STAGE" && zip -qrX "../../$OUT/$W-portable.zip" "$W")
 
 # ---- Windows installer
-makensis -V2 -DVERSION="$V" -DSRCDIR="$(pwd)/$STAGE/$W" -DOUTFILE="$(pwd)/$OUT/bot_killer-$V-windows-x86_64-setup.exe" packaging/installer.nsi
+# Shipped inside a zip: browsers and mail filters often block or flag a bare .exe download.
+S="bot_killer-$V-windows-x86_64-setup"
+makensis -V2 -DVERSION="$V" -DSRCDIR="$(pwd)/$STAGE/$W" -DOUTFILE="$(pwd)/$STAGE/$S.exe" packaging/installer.nsi
+(cd "$STAGE" && zip -qX "../../$OUT/$S.zip" "$S.exe")
 
 # ---- Arch Linux: PKGBUILD (+ .pkg.tar.zst when makepkg is available and we're not root)
 SUM=$(sha256sum "$OUT/$P-portable.tar.gz" | cut -d' ' -f1)
