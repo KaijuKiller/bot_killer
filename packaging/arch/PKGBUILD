@@ -1,0 +1,22 @@
+# Maintainer: kaiju_killer
+# SPDX-License-Identifier: MIT OR Apache-2.0
+pkgname=bot_killer
+pkgver=1.0.1
+pkgrel=1
+pkgdesc="Terminal browser for local LLM models (Ollama, GGUF, GGML, safetensors)"
+arch=('x86_64')
+url=""
+license=('MIT OR Apache-2.0')
+depends=()   # statically linked, no runtime dependencies
+optdepends=('ollama: pull Ollama models from inside bot_killer')
+options=('!debug' '!strip')
+source=("bot_killer-${pkgver}-linux-x86_64-portable.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  cd "bot_killer-${pkgver}-linux-x86_64"
+  install -Dm755 bot_killer "$pkgdir/usr/bin/bot_killer"
+  install -Dm644 bot_killer.desktop "$pkgdir/usr/share/applications/bot_killer.desktop"
+  install -Dm644 README.md CHANGELOG.md -t "$pkgdir/usr/share/doc/bot_killer/"
+  install -Dm644 LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt -t "$pkgdir/usr/share/licenses/bot_killer/"
+}

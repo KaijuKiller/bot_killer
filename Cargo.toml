@@ -1,0 +1,32 @@
+[package]
+name = "bot_killer"
+version = "1.0.1"
+edition = "2024"
+rust-version = "1.88"
+authors = ["kaiju_killer"]
+description = "Terminal browser for local LLM models: Ollama, GGUF, GGML and safetensors, with optional Hugging Face / Ollama downloads"
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+keywords = ["llm", "ollama", "gguf", "tui", "huggingface"]
+categories = ["command-line-utilities"]
+repository = "https://github.com/KaijuKiller/bot_killer"
+homepage = "https://github.com/KaijuKiller/bot_killer"
+exclude = ["dist/", "docs/screenshots/", "packaging/", ".github/"]
+
+[dependencies]
+anyhow = "1.0.104"
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+crossterm = "0.28"
+dirs = "7.0.0"
+ratatui = "0.29"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+ureq = { version = "2", features = ["json", "native-certs"] }
+walkdir = "2.5.0"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
