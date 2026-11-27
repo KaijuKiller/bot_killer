@@ -23,7 +23,7 @@ Linux builds are static, with no runtime dependencies.
 | Debian / Ubuntu / Mint | `sudo apt install ./bot-killer_<ver>_amd64.deb` | `…-linux-x86_64-portable.tar.gz` |
 | Other Linux | `./install.sh` from the portable archive (`--system` for all users) | run `./bot_killer` |
 | Windows 10/11 | `bot_killer-<ver>-windows-x86_64-setup.zip` (unzip, run the installer) | `…-windows-x86_64-portable.zip` |
-| macOS | build from source (below) | `…-macos-<arch>.tar.gz` |
+| macOS | build from source (below); no prebuilt package yet | |
 
 Verify downloads against `SHA256SUMS.txt`. The Windows installer is not code-signed, so SmartScreen will warn:
 choose "More info", then "Run anyway".
