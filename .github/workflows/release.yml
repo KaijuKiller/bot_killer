@@ -26,7 +26,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y musl-tools gcc-mingw-w64-x86-64 nsis zip pacman-package-manager libarchive-tools zstd fakeroot
       - run: ./packaging/build.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-windows
           path: dist/*
@@ -53,7 +53,7 @@ jobs:
           mkdir -p "$P" dist
           cp target/${{ matrix.target }}/release/bot_killer README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt "$P/"
           tar -czf "dist/$P.tar.gz" "$P"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-${{ matrix.arch }}
           path: dist/*
@@ -68,7 +68,7 @@ jobs:
           merge-multiple: true
       - name: Checksums for every file
         run: cd dist && rm -f SHA256SUMS.txt && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bot_killer-release-files
           path: dist/*
