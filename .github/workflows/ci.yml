@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "17 6 * * 1" # weekly, so new security advisories show up without a code change
 
 permissions:
   contents: read
@@ -44,3 +46,12 @@ jobs:
       - run: python3 packaging/third_party_notices.py THIRD-PARTY-NOTICES.txt
       - name: fail if THIRD-PARTY-NOTICES.txt is stale
         run: git diff --exit-code -- THIRD-PARTY-NOTICES.txt
+
+  audit:
+    name: security audit (RustSec)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit

@@ -2,7 +2,6 @@
 // Copyright (c) 2026 kaiju_killer
 //! Remote model catalogs: Hugging Face (public JSON API) and the Ollama library.
 use anyhow::{Result, anyhow};
-use chrono::{DateTime, Utc};
 use serde_json::Value;
 use std::io::Read;
 use std::time::Duration;
@@ -151,9 +150,63 @@ pub fn net_err(e: ureq::Error) -> anyhow::Error {
     }
 }
 
+/// Seconds elapsed since an RFC 3339 / ISO 8601 UTC timestamp such as
+/// `2026-11-19T04:41:00.000Z` (the format the Hugging Face API uses).
 fn age_from(s: Option<&str>) -> Option<i64> {
-    let t: DateTime<Utc> = s?.parse().ok()?;
-    Some((Utc::now() - t).num_seconds().max(0))
+    let then = parse_utc_timestamp(s?)?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs() as i64;
+    Some((now - then).max(0))
+}
+
+/// Unix seconds for `YYYY-MM-DDTHH:MM:SS[.fff](Z|+HH:MM|-HH:MM)`.
+fn parse_utc_timestamp(s: &str) -> Option<i64> {
+    let num = |a: usize, b: usize| s.get(a..b)?.parse::<i64>().ok();
+    let b = s.as_bytes();
+    if b.len() < 19
+        || b[4] != b'-'
+        || b[7] != b'-'
+        || !matches!(b[10], b'T' | b't' | b' ')
+        || b[13] != b':'
+        || b[16] != b':'
+    {
+        return None;
+    }
+    let (y, mo, d, h, mi, sec) = (
+        num(0, 4)?,
+        num(5, 7)?,
+        num(8, 10)?,
+        num(11, 13)?,
+        num(14, 16)?,
+        num(17, 19)?,
+    );
+    if !(1..=12).contains(&mo) || !(1..=31).contains(&d) || h > 23 || mi > 59 || sec > 60 {
+        return None;
+    }
+    // Skip fractional seconds, then apply the UTC offset.
+    let mut rest = &s[19..];
+    if let Some(r) = rest.strip_prefix('.') {
+        rest = r.trim_start_matches(|c: char| c.is_ascii_digit());
+    }
+    let offset = match rest {
+        "" | "Z" | "z" => 0,
+        o if o.len() == 6 && (o.starts_with('+') || o.starts_with('-')) && &o[3..4] == ":" => {
+            let secs = o[1..3].parse::<i64>().ok()? * 3600 + o[4..6].parse::<i64>().ok()? * 60;
+            if o.starts_with('-') { -secs } else { secs }
+        }
+        _ => return None,
+    };
+    // Days from civil date (Howard Hinnant's algorithm), proleptic Gregorian.
+    let y = if mo <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (mo + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(days * 86_400 + h * 3600 + mi * 60 + sec - offset)
 }
 
 // ------------------------------------------------------------ Hugging Face ---
@@ -691,6 +744,29 @@ pub fn ollama_detail(m: &RemoteModel) -> RemoteDetail {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn parses_timestamps() {
+        assert_eq!(parse_utc_timestamp("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(
+            parse_utc_timestamp("2000-03-01T00:00:00.000Z"),
+            Some(951_868_800)
+        );
+        assert_eq!(
+            parse_utc_timestamp("2026-11-19T04:41:00.123Z"),
+            Some(1_795_063_260)
+        );
+        assert_eq!(
+            parse_utc_timestamp("2026-11-19T05:41:00+01:00"),
+            Some(1_795_063_260)
+        );
+        assert_eq!(
+            parse_utc_timestamp("2024-02-29T12:00:00Z"),
+            Some(1_709_208_000)
+        );
+        assert_eq!(parse_utc_timestamp("not a date"), None);
+        assert_eq!(parse_utc_timestamp("2026-13-01T00:00:00Z"), None);
+    }
+
     #[test]
     fn parses_counts_and_ages() {
         assert_eq!(parse_count("108.1M"), Some(108_100_000));

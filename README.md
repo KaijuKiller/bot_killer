@@ -1,5 +1,7 @@
 # bot_killer
 
+[![CI](https://github.com/KaijuKiller/bot_killer/actions/workflows/ci.yml/badge.svg)](https://github.com/KaijuKiller/bot_killer/actions/workflows/ci.yml)
+
 A terminal browser for the LLMs installed on your machine, built with Rust and [ratatui](https://ratatui.rs).
 
 It finds models from Ollama, LM Studio, the Hugging Face cache, GPT4All, Jan, llama.cpp and loose files, shows them

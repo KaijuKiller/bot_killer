@@ -1,0 +1,37 @@
+name: Bug report
+description: Something isn't working as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: bot_killer version
+      description: Output of `bot_killer --version`
+      placeholder: bot_killer 1.0.1
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Arch Linux, Debian / Ubuntu / Mint, Other Linux, Windows, macOS]
+    validations:
+      required: true
+  - type: input
+    id: terminal
+    attributes:
+      label: Terminal
+      placeholder: e.g. kitty, Alacritty, Windows Terminal, GNOME Terminal
+  - type: textarea
+    id: error
+    attributes:
+      label: Error message or output
+      description: For download problems, the full error from the Downloads page. Remove any tokens first.
+      render: text

@@ -15,10 +15,9 @@ exclude = ["dist/", "docs/screenshots/", "packaging/", ".github/"]
 
 [dependencies]
 anyhow = "1.0.104"
-chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
-crossterm = "0.28"
+crossterm = "0.29"
 dirs = "7.0.0"
-ratatui = "0.29"
+ratatui = { version = "0.30", default-features = false, features = ["crossterm", "layout-cache", "underline-color"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 ureq = { version = "2", features = ["json", "native-certs"] }

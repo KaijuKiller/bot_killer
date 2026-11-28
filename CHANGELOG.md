@@ -2,6 +2,18 @@
 
 All notable changes to bot_killer are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Security
+- Updated `url` to 2.5.9 (RUSTSEC-2026-0592). bot_killer never calls the affected function, so 1.0.1 is not
+  exploitable through it.
+- Updated ratatui to 0.30, which brings `lru` 0.18 and fixes two soundness advisories (RUSTSEC-2026-0002,
+  RUSTSEC-2026-0253) in the layout cache.
+
+### Changed
+- Dropped the unmaintained `chrono` dependency (RUSTSEC-2026-0543); Hugging Face dates are parsed directly.
+- Fewer crates compiled in: ratatui is built with only the features bot_killer uses.
+
 ## [1.0.1] - 2026-11-27
 
 ### Added
