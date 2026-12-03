@@ -9,10 +9,18 @@ All notable changes to bot_killer are listed here. Versions follow [Semantic Ver
   exploitable through it.
 - Updated ratatui to 0.30, which brings `lru` 0.18 and fixes two soundness advisories (RUSTSEC-2026-0002,
   RUSTSEC-2026-0253) in the layout cache.
+- Updated the HTTP client `ureq` to 3.x, which drops the unmaintained `rustls-pemfile` crate.
+- Updated `pin-project-lite` past a yanked release.
 
 ### Changed
 - Dropped the unmaintained `chrono` dependency (RUSTSEC-2026-0543); Hugging Face dates are parsed directly.
 - Fewer crates compiled in: ratatui is built with only the features bot_killer uses.
+- Certificates are checked with the operating system's own verifier (Windows and macOS certificate stores,
+  the system CA bundle on Linux).
+- HTTP connections to Hugging Face and ollama.com are reused between requests.
+- Pulling from Ollama ignores `HTTPS_PROXY` (the daemon is local) and shows Ollama's own error message
+  when it refuses a pull.
+- `--hf-download` prints a plain error message and exits with status 1 when the download fails.
 
 ## [1.0.1] - 2026-11-27
 

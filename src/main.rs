@@ -89,7 +89,13 @@ fn main() -> anyhow::Result<()> {
         let url = downloads::hf_file_url(&args[2], &args[3]);
         let token = config::Config::load().hf_token().map(|(t, _)| t);
         let r = m.run_http(id, &url, &dest, token.as_deref(), &cancel);
-        println!("{:?}", r.map(|_| dest));
+        match r {
+            Ok(()) => println!("saved {}", dest.display()),
+            Err(e) => {
+                eprintln!("download failed: {e:#}");
+                std::process::exit(1);
+            }
+        }
         return Ok(());
     }
     let mut terminal = ratatui::init();

@@ -3,7 +3,6 @@
 //! Remote model catalogs: Hugging Face (public JSON API) and the Ollama library.
 use anyhow::{Result, anyhow};
 use serde_json::Value;
-use std::io::Read;
 use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,95 +57,134 @@ pub struct RemoteDetail {
     pub gated: bool,
 }
 
-pub fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
-        .try_proxy_from_env(true)
-        .timeout_connect(Duration::from_secs(15))
-        .timeout_read(Duration::from_secs(60))
-        .user_agent(concat!("bot_killer/", env!("CARGO_PKG_VERSION")))
-        // Keep the HF token across huggingface.co -> huggingface.co redirects (renamed
-        // repos), but never send it on to the CDN hosts that serve the files.
-        .redirect_auth_headers(ureq::RedirectAuthHeaders::SameHost)
-        .build()
+/// A response from [`agent`]. 4xx/5xx responses are not errors at the ureq level, so
+/// [`check`] can read the server's explanation (headers and body) before failing.
+pub type Response = ureq::http::Response<ureq::Body>;
+
+/// The shared HTTP client: proxy from `HTTPS_PROXY`/`NO_PROXY`, the operating system's
+/// certificate store, and timeouts for connecting and for each read.
+pub fn agent() -> &'static ureq::Agent {
+    static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
+    AGENT.get_or_init(|| {
+        let tls = ureq::tls::TlsConfig::builder()
+            .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+            .build();
+        ureq::Agent::config_builder()
+            .proxy(ureq::Proxy::try_from_env())
+            .tls_config(tls)
+            .timeout_connect(Some(Duration::from_secs(15)))
+            .timeout_per_read(Some(Duration::from_secs(60)))
+            .user_agent(concat!("bot_killer/", env!("CARGO_PKG_VERSION")))
+            .http_status_as_error(false)
+            // Keep the HF token across huggingface.co -> huggingface.co redirects (renamed
+            // repos), but never send it on to the CDN hosts that serve the files.
+            .redirect_auth_headers(ureq::config::RedirectAuthHeaders::SameHost)
+            .build()
+            .into()
+    })
 }
 
 /// GET with the Hugging Face token attached when one is configured.
-pub fn hf_get(url: &str, token: Option<&str>) -> ureq::Request {
+pub fn hf_get(
+    url: &str,
+    token: Option<&str>,
+) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
     let req = agent().get(url);
     match token {
-        Some(t) => req.set("Authorization", &format!("Bearer {t}")),
+        Some(t) => req.header("Authorization", format!("Bearer {t}")),
         None => req,
     }
 }
 
+/// Turns a sent request into a successful response, or a descriptive error for network
+/// failures and 4xx/5xx statuses.
+pub fn check(r: Result<Response, ureq::Error>) -> Result<Response> {
+    let resp = r.map_err(net_err)?;
+    if resp.status().as_u16() >= 400 {
+        return Err(status_err(resp));
+    }
+    Ok(resp)
+}
+
+fn status_err(mut resp: Response) -> anyhow::Error {
+    use ureq::ResponseExt;
+    let code = resp.status().as_u16();
+    let host = resp.get_uri().host().unwrap_or("server").to_string();
+    let hf = host.ends_with("huggingface.co") || host.ends_with("hf.co");
+    let header = |name: &str| {
+        resp.headers()
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string)
+    };
+    let err_code = header("x-error-code");
+    let mut msg = header("x-error-message");
+    if msg.is_none() {
+        // Fall back to the body: HF sends {"error": "..."}; CDNs send short text/XML.
+        let body = resp
+            .body_mut()
+            .with_config()
+            .limit(4096)
+            .read_to_string()
+            .unwrap_or_default();
+        msg = serde_json::from_str::<Value>(&body)
+            .ok()
+            .and_then(|v| v["error"].as_str().map(str::to_string))
+            .or_else(|| {
+                let text: String = body
+                    .split(['<', '>'])
+                    .enumerate()
+                    .filter(|(i, _)| i % 2 == 0)
+                    .map(|(_, s)| s.trim())
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                Some(text).filter(|t| !t.is_empty())
+            });
+    }
+    let hint = match (code, err_code.as_deref()) {
+        (401 | 403, Some("GatedRepo")) => {
+            "This model is gated: open it on huggingface.co, accept its license, then add your Hugging Face token in Options."
+        }
+        (401, _) if hf => {
+            "Hugging Face wants a login here: add your token in Options (huggingface.co → Settings → Access Tokens)."
+        }
+        (403, _) if hf => {
+            "Access denied. If the model is gated, accept its license on huggingface.co with the same account as your token, and check the token has read access."
+        }
+        (403, _) => {
+            "The download server refused the request. A VPN, proxy or firewall can cause this; try again without it."
+        }
+        (404, _) if hf => {
+            "Not found: the file or repository may have been renamed, removed or made private."
+        }
+        (429, _) => {
+            "Rate limited: wait a minute and retry, or add a Hugging Face token in Options for higher limits."
+        }
+        _ => "",
+    };
+    let mut out = format!("HTTP {code} from {host}");
+    if let Some(m) = msg {
+        out.push_str(&format!(
+            ": {}",
+            crate::model::truncate(m.trim().trim_end_matches('.'), 240)
+        ));
+    }
+    if !hint.is_empty() {
+        out.push_str(&format!(". {hint}"));
+    }
+    anyhow!(out)
+}
+
+/// A network-level failure (no HTTP status): DNS, connection, TLS, timeout.
 pub fn net_err(e: ureq::Error) -> anyhow::Error {
     match e {
-        ureq::Error::Status(code, resp) => {
-            let host = resp
-                .get_url()
-                .split('/')
-                .nth(2)
-                .unwrap_or("server")
-                .to_string();
-            let hf = host.ends_with("huggingface.co") || host.ends_with("hf.co");
-            let err_code = resp.header("x-error-code").map(str::to_string);
-            let mut msg = resp.header("x-error-message").map(str::to_string);
-            if msg.is_none() {
-                // Fall back to the body: HF sends {"error": "..."}; CDNs send short text/XML.
-                let mut body = String::new();
-                let _ = resp.into_reader().take(4096).read_to_string(&mut body);
-                msg = serde_json::from_str::<Value>(&body)
-                    .ok()
-                    .and_then(|v| v["error"].as_str().map(str::to_string))
-                    .or_else(|| {
-                        let text: String = body
-                            .split(['<', '>'])
-                            .enumerate()
-                            .filter(|(i, _)| i % 2 == 0)
-                            .map(|(_, s)| s.trim())
-                            .filter(|s| !s.is_empty())
-                            .collect::<Vec<_>>()
-                            .join(" ");
-                        Some(text).filter(|t| !t.is_empty())
-                    });
-            }
-            let hint = match (code, err_code.as_deref()) {
-                (401 | 403, Some("GatedRepo")) => {
-                    "This model is gated: open it on huggingface.co, accept its license, then add your Hugging Face token in Options."
-                }
-                (401, _) if hf => {
-                    "Hugging Face wants a login here: add your token in Options (huggingface.co → Settings → Access Tokens)."
-                }
-                (403, _) if hf => {
-                    "Access denied. If the model is gated, accept its license on huggingface.co with the same account as your token, and check the token has read access."
-                }
-                (403, _) => {
-                    "The download server refused the request. A VPN, proxy or firewall can cause this; try again without it."
-                }
-                (404, _) if hf => {
-                    "Not found: the file or repository may have been renamed, removed or made private."
-                }
-                (429, _) => {
-                    "Rate limited: wait a minute and retry, or add a Hugging Face token in Options for higher limits."
-                }
-                _ => "",
-            };
-            let mut out = format!("HTTP {code} from {host}");
-            if let Some(m) = msg {
-                out.push_str(&format!(
-                    ": {}",
-                    crate::model::truncate(m.trim().trim_end_matches('.'), 240)
-                ));
-            }
-            if !hint.is_empty() {
-                out.push_str(&format!(". {hint}"));
-            }
-            anyhow!(out)
+        ureq::Error::HostNotFound => {
+            anyhow!("network error: host not found (check your connection)")
         }
-        ureq::Error::Transport(t) => match t.message() {
-            Some(m) => anyhow!("network error ({}): {m}", t.kind()),
-            None => anyhow!("network error ({})", t.kind()),
-        },
+        ureq::Error::ConnectionFailed => anyhow!("network error: connection failed"),
+        ureq::Error::Timeout(t) => anyhow!("network error: timed out ({t})"),
+        e => anyhow!("network error: {e}"),
     }
 }
 
@@ -230,7 +268,7 @@ pub fn hf_search(sort: &str, query: &str, token: Option<&str>) -> Result<Vec<Rem
     if !query.trim().is_empty() {
         req = req.query("search", query.trim());
     }
-    let v: Value = req.call().map_err(net_err)?.into_json()?;
+    let v: Value = check(req.call())?.body_mut().read_json()?;
     let arr = v
         .as_array()
         .ok_or_else(|| anyhow!("unexpected response from Hugging Face"))?;
@@ -266,11 +304,13 @@ pub fn hf_search(sort: &str, query: &str, token: Option<&str>) -> Result<Vec<Rem
 }
 
 pub fn hf_detail(id: &str, token: Option<&str>) -> Result<RemoteDetail> {
-    let v: Value = hf_get(&format!("https://huggingface.co/api/models/{id}"), token)
-        .query("blobs", "true")
-        .call()
-        .map_err(net_err)?
-        .into_json()?;
+    let v: Value = check(
+        hf_get(&format!("https://huggingface.co/api/models/{id}"), token)
+            .query("blobs", "true")
+            .call(),
+    )?
+    .body_mut()
+    .read_json()?;
     let mut d = RemoteDetail::default();
     if let Some(sib) = v["siblings"].as_array() {
         let mut files: Vec<(String, Option<u64>)> = sib
@@ -337,13 +377,15 @@ pub fn hf_detail(id: &str, token: Option<&str>) -> Result<RemoteDetail> {
         .push(("GGUF files".into(), d.choices.len().to_string()));
 
     // Description: first prose paragraph of the README.
-    d.description = hf_get(
-        &format!("https://huggingface.co/{id}/raw/main/README.md"),
-        token,
+    d.description = check(
+        hf_get(
+            &format!("https://huggingface.co/{id}/raw/main/README.md"),
+            token,
+        )
+        .call(),
     )
-    .call()
     .ok()
-    .and_then(|r| r.into_string().ok())
+    .and_then(|mut r| r.body_mut().read_to_string().ok())
     .map(|md| readme_summary(&md))
     .filter(|s| !s.is_empty())
     .unwrap_or_else(|| format!("GGUF build of {id} hosted on Hugging Face."));
@@ -416,16 +458,18 @@ pub fn ollama_search(sort: &str, query: &str) -> (Vec<RemoteModel>, Option<Strin
     } else {
         "https://ollama.com/search"
     };
-    let live = agent()
-        .get(url)
-        .query("sort", sort)
-        .query("o", sort)
-        .query("q", query.trim())
-        .call()
-        .ok()
-        .and_then(|r| r.into_string().ok())
-        .map(|h| parse_ollama_html(&h))
-        .filter(|v| !v.is_empty());
+    let live = check(
+        agent()
+            .get(url)
+            .query("sort", sort)
+            .query("o", sort)
+            .query("q", query.trim())
+            .call(),
+    )
+    .ok()
+    .and_then(|mut r| r.body_mut().read_to_string().ok())
+    .map(|h| parse_ollama_html(&h))
+    .filter(|v| !v.is_empty());
     let (mut list, note) = match live {
         Some(v) => (v, None),
         None => {

@@ -179,14 +179,15 @@ impl Manager {
         let have = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
         let mut req = crate::remote::hf_get(url, token);
         if have > 0 {
-            req = req.set("Range", &format!("bytes={have}-"));
+            req = req.header("Range", format!("bytes={have}-"));
         }
         self.update(id, |j| j.phase = "connecting".into());
-        let resp = req.call().map_err(crate::remote::net_err)?;
+        let resp = crate::remote::check(req.call())?;
         let resumed = resp.status() == 206;
         let len: u64 = resp
-            .header("Content-Length")
-            .and_then(|v| v.parse().ok())
+            .headers()
+            .get("Content-Length")
+            .and_then(|v| v.to_str().ok()?.parse().ok())
             .unwrap_or(0);
         let start = if resumed { have } else { 0 };
         let mut file = std::fs::OpenOptions::new()
@@ -202,7 +203,7 @@ impl Manager {
             j.phase = "downloading".into();
         });
 
-        let mut reader = resp.into_reader();
+        let mut reader = resp.into_body().into_reader();
         let mut buf = vec![0u8; 256 * 1024];
         let mut done = start;
         let (mut t0, mut b0) = (Instant::now(), done);
@@ -255,19 +256,42 @@ impl Manager {
     ) -> anyhow::Result<()> {
         use std::io::BufRead;
         self.update(id, |j| j.phase = "contacting ollama".into());
-        let resp = ureq::AgentBuilder::new()
+        // The daemon is local: no proxy, no read timeout (a pull streams for a long time).
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .proxy(None)
+            .http_status_as_error(false)
+            .timeout_connect(Some(std::time::Duration::from_secs(10)))
             .build()
+            .into();
+        let mut resp = agent
             .post(url)
             .send_json(serde_json::json!({ "model": model, "stream": true }))
             .map_err(|e| match e {
-                ureq::Error::Transport(_) => anyhow::anyhow!(
+                ureq::Error::Json(e) => anyhow::anyhow!(e),
+                _ => anyhow::anyhow!(
                     "Ollama daemon not reachable at {url} (is `ollama serve` running?)"
                 ),
-                e => anyhow::anyhow!(e),
             })?;
+        if resp.status().as_u16() >= 400 {
+            let body = resp
+                .body_mut()
+                .with_config()
+                .limit(4096)
+                .read_to_string()
+                .unwrap_or_default();
+            let msg = serde_json::from_str::<serde_json::Value>(&body)
+                .ok()
+                .and_then(|v| v["error"].as_str().map(str::to_string))
+                .unwrap_or(body);
+            anyhow::bail!(
+                "Ollama returned HTTP {}: {}",
+                resp.status().as_u16(),
+                msg.trim()
+            );
+        }
         let mut layers: std::collections::HashMap<String, (u64, u64)> = Default::default();
         let (mut t0, mut b0) = (Instant::now(), 0u64);
-        for line in std::io::BufReader::new(resp.into_reader()).lines() {
+        for line in std::io::BufReader::new(resp.into_body().into_reader()).lines() {
             if cancel.load(Ordering::Relaxed) {
                 anyhow::bail!("cancelled"); // dropping the stream aborts the pull
             }
