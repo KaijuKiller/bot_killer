@@ -4,6 +4,28 @@ All notable changes to bot_killer are listed here. Versions follow [Semantic Ver
 
 ## [Unreleased]
 
+### Added
+- New look following the Entropy style guide: square borders, a header box with buttons, numbered filter tabs,
+  a status bar and a key-hint footer on every screen. Options, help and confirmations open as popups.
+- Six themes (Entropy, Cobalt, Emerald, Amber, Amethyst, Mono), each with a calm and a "bright" variant, plus
+  **System**, the new default: it follows the desktop palette in `$XDG_CONFIG_HOME/entropy/palette.toml` or
+  `/etc/entropy/theme/palette.toml`, and reloads when that file changes or on `SIGUSR1`. Old theme names in
+  existing configs still work. Terminals without truecolor get the nearest 256-color values.
+- Full-resolution model logos in terminals that can show pictures (Ghostty, kitty, WezTerm, iTerm2, foot and
+  other sixel terminals), with half-block pictures elsewhere. Options → Images: Auto, Half-blocks or Off.
+- Each model shows its maker's logo (Alibaba for Qwen, Meta for Llama, Google for Gemma, …), taken from the
+  organisation's Hugging Face avatar and cached in `~/.cache/bot_killer/logos/`. Only fetched while remote
+  pulling is on; Options → "Fetch model logos" turns it off.
+- App icon and an updated desktop entry; every package installs the icon.
+- Nix flake: `nix run github:KaijuKiller/bot_killer`, or use `packages.<system>.default` / `overlays.default`
+  in a NixOS configuration.
+- Delete models from the detail page (`x`, with confirmation): GGUF files, and Ollama models through the
+  Ollama daemon.
+- Filter tabs (`1`–`9`) and a sort setting (recent, name, size) on the model grid, plus `/` search.
+- Copy a model's path with `c` (works over SSH through OSC 52).
+- Retry a failed or cancelled download with Enter on the Downloads page; partial files resume.
+- `F1` help everywhere; `Ctrl+Q` quits from anywhere; `Esc` goes back and no longer quits.
+
 ### Security
 - Updated `url` to 2.5.9 (RUSTSEC-2026-0592). bot_killer never calls the affected function, so 1.0.1 is not
   exploitable through it.
@@ -21,6 +43,7 @@ All notable changes to bot_killer are listed here. Versions follow [Semantic Ver
 - Pulling from Ollama ignores `HTTPS_PROXY` (the daemon is local) and shows Ollama's own error message
   when it refuses a pull.
 - `--hf-download` prints a plain error message and exits with status 1 when the download fails.
+- The minimum supported Rust version is now 1.90 (needed by the image libraries).
 
 ## [1.0.1] - 2026-11-27
 

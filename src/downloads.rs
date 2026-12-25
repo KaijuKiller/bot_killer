@@ -52,6 +52,22 @@ pub struct Job {
     pub total: u64,
     pub speed: f64,
     pub cancel: Arc<AtomicBool>,
+    /// What started the job, so a failed one can be retried.
+    pub origin: Option<Origin>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Origin {
+    Hf {
+        repo: String,
+        file: String,
+        install_dir: PathBuf,
+        token: Option<String>,
+    },
+    Ollama {
+        host: String,
+        model: String,
+    },
 }
 
 impl Job {
@@ -90,6 +106,34 @@ impl Manager {
             j.cancel.store(true, Ordering::Relaxed);
         }
     }
+    /// Starts a failed or cancelled job again (a partial download resumes).
+    /// Returns false when the job can't be retried.
+    pub fn retry(&self, id: u64, tx: Sender<AppMsg>) -> bool {
+        let origin = {
+            let mut jobs = self.jobs.lock().unwrap();
+            let Some(pos) = jobs.iter().position(|j| {
+                j.id == id && matches!(j.status, Status::Failed(_) | Status::Cancelled)
+            }) else {
+                return false;
+            };
+            let Some(o) = jobs[pos].origin.clone() else {
+                return false;
+            };
+            jobs.remove(pos);
+            o
+        };
+        match origin {
+            Origin::Hf {
+                repo,
+                file,
+                install_dir,
+                token,
+            } => self.start_hf(&repo, &file, install_dir, token, tx),
+            Origin::Ollama { host, model } => self.start_ollama(&host, &model, tx),
+        }
+        true
+    }
+
     pub fn clear_finished(&self) {
         self.jobs.lock().unwrap().retain(|j| j.active());
     }
@@ -114,6 +158,7 @@ impl Manager {
             total: 0,
             speed: 0.0,
             cancel: cancel.clone(),
+            origin: None,
         });
         (*n, cancel)
     }
@@ -155,6 +200,14 @@ impl Manager {
             "Hugging Face",
             Some(dest.clone()),
         );
+        self.update(id, |j| {
+            j.origin = Some(Origin::Hf {
+                repo: repo.to_string(),
+                file: file.to_string(),
+                install_dir: install_dir.clone(),
+                token: token.clone(),
+            })
+        });
         let url = hf_file_url(repo, file);
         let me = self.clone();
         std::thread::spawn(move || {
@@ -238,6 +291,12 @@ impl Manager {
 
     pub fn start_ollama(&self, host: &str, model: &str, tx: Sender<AppMsg>) {
         let (id, cancel) = self.add(model.to_string(), "Ollama", None);
+        self.update(id, |j| {
+            j.origin = Some(Origin::Ollama {
+                host: host.to_string(),
+                model: model.to_string(),
+            })
+        });
         let url = format!("{}/api/pull", host.trim_end_matches('/'));
         let model = model.to_string();
         let me = self.clone();

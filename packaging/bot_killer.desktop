@@ -2,9 +2,9 @@
 Type=Application
 Name=bot_killer
 GenericName=Local LLM Browser
-Comment=Browse, inspect and download local LLM models
+Comment=Browse and download local LLM models
 Exec=bot_killer
 Terminal=true
-Icon=utilities-terminal
+Icon=bot_killer
 Categories=Utility;Development;ConsoleOnly;
 Keywords=llm;ollama;gguf;huggingface;models;

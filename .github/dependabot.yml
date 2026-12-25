@@ -7,5 +7,5 @@ updates:
       interval: monthly
     ignore:
       # Its "versions" are Rust toolchain versions: @stable follows Rust releases on its
-      # own, and @1.88 is the minimum supported Rust version, which must not be bumped.
+      # own, and @1.90 is the minimum supported Rust version, which must not be bumped.
       - dependency-name: dtolnay/rust-toolchain

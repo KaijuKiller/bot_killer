@@ -6,7 +6,13 @@ use std::path::PathBuf;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    /// `System` (follow the desktop palette), or a theme name with an optional
+    /// ` bright` suffix, e.g. `Cobalt bright`. Old names (Crimson…) still work.
     pub theme: String,
+    /// How logos are drawn: `auto`, `halfblocks` or `off`.
+    pub images: String,
+    /// Fetch organisation logos from Hugging Face (only while remote pulling is on).
+    pub fetch_logos: bool,
     pub remote_enabled: bool,
     pub gguf_install_path: PathBuf,
     pub ollama_host: String,
@@ -18,7 +24,9 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            theme: "Crimson".into(),
+            theme: "System".into(),
+            images: "auto".into(),
+            fetch_logos: true,
             remote_enabled: false,
             gguf_install_path: default_install_path(),
             ollama_host: std::env::var("OLLAMA_HOST")

@@ -20,12 +20,13 @@ impl Format {
             Format::SafeTensors => "SAFETENSORS",
         }
     }
-    pub fn color(self) -> Color {
+    /// The card tag colour (A1: tags are coloured, softly, by kind).
+    pub fn color(self, p: &crate::theme::Palette) -> Color {
         match self {
-            Format::Gguf => Color::Rgb(255, 140, 50),
-            Format::Ggml => Color::Rgb(230, 200, 60),
-            Format::Ollama => Color::Rgb(90, 200, 230),
-            Format::SafeTensors => Color::Rgb(180, 120, 255),
+            Format::Gguf => p.info,
+            Format::Ggml => p.warn,
+            Format::Ollama => p.ok,
+            Format::SafeTensors => Color::Rgb(0xc4, 0x8a, 0xff),
         }
     }
 }
@@ -54,19 +55,6 @@ impl Software {
             Software::Jan => "Jan",
             Software::BotKiller => "bot_killer",
             Software::Generic => "Local file",
-        }
-    }
-
-    pub fn color(self) -> Color {
-        match self {
-            Software::Ollama => Color::Rgb(235, 235, 235),
-            Software::LmStudio => Color::Rgb(150, 110, 255),
-            Software::HuggingFace => Color::Rgb(255, 205, 40),
-            Software::LlamaCpp => Color::Rgb(255, 130, 60),
-            Software::Gpt4All => Color::Rgb(80, 210, 120),
-            Software::Jan => Color::Rgb(80, 160, 255),
-            Software::BotKiller => Color::Rgb(220, 20, 60),
-            Software::Generic => Color::Rgb(150, 150, 150),
         }
     }
 

@@ -5,6 +5,7 @@ mod app;
 mod config;
 mod downloads;
 mod gguf;
+mod logos;
 mod model;
 mod remote;
 mod scan;
@@ -31,6 +32,7 @@ const HELP: &str = concat!(
     "  -V, --version                          Print version\n",
     "  -h, --help                             Print this help\n\n",
     "Config: ~/.config/bot_killer/config.json (OS config dir)\n",
+    "Theme: \"System\" follows ~/.config/entropy/palette.toml and reloads on SIGUSR1\n",
     "License: MIT OR Apache-2.0. Third-party notices: THIRD-PARTY-NOTICES.txt\n"
 );
 
@@ -99,8 +101,14 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let mut terminal = ratatui::init();
+    // Ask the terminal once whether it can show real images (kitty graphics in
+    // Ghostty and kitty, sixel, iTerm2) and how big a cell is in pixels.
+    let picker = ratatui_image::picker::Picker::from_query_stdio()
+        .unwrap_or_else(|_| ratatui_image::picker::Picker::halfblocks());
+    theme::listen_for_reload();
     execute!(std::io::stdout(), EnableMouseCapture, EnableBracketedPaste)?;
-    let res = run(&mut terminal);
+    let logos = logos::Logos::new(picker, theme::truecolor());
+    let res = run(&mut terminal, logos);
     let _ = execute!(
         std::io::stdout(),
         DisableMouseCapture,
@@ -110,8 +118,8 @@ fn main() -> anyhow::Result<()> {
     res
 }
 
-fn run(terminal: &mut ratatui::DefaultTerminal) -> anyhow::Result<()> {
-    let mut app = app::App::new();
+fn run(terminal: &mut ratatui::DefaultTerminal, logos: logos::Logos) -> anyhow::Result<()> {
+    let mut app = app::App::new(logos);
     while !app.quit {
         app.tick();
         terminal.draw(|f| ui::draw(f, &mut app))?;

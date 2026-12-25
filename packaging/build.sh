@@ -27,16 +27,17 @@ LEGAL=(LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt)
 # ---- Linux portable
 P="bot_killer-$V-linux-x86_64"
 mkdir -p "$STAGE/$P"
-cp "$LBIN" README.md CHANGELOG.md "${LEGAL[@]}" packaging/install.sh packaging/bot_killer.desktop "$STAGE/$P/"
+cp "$LBIN" README.md CHANGELOG.md "${LEGAL[@]}" packaging/install.sh packaging/bot_killer.desktop packaging/icons/bot_killer.svg "$STAGE/$P/"
 chmod +x "$STAGE/$P/bot_killer" "$STAGE/$P/install.sh"
 tar -C "$STAGE" --owner=0 --group=0 -czf "$OUT/$P-portable.tar.gz" "$P"
 
 # ---- Linux .deb
 D="$STAGE/deb"
 DOC="$D/usr/share/doc/bot-killer"
-mkdir -p "$D/DEBIAN" "$D/usr/bin" "$D/usr/share/applications" "$DOC"
+mkdir -p "$D/DEBIAN" "$D/usr/bin" "$D/usr/share/applications" "$D/usr/share/icons/hicolor/scalable/apps" "$DOC"
 install -m 755 "$LBIN" "$D/usr/bin/bot_killer"
 install -m 644 packaging/bot_killer.desktop "$D/usr/share/applications/"
+install -m 644 packaging/icons/bot_killer.svg "$D/usr/share/icons/hicolor/scalable/apps/"
 install -m 644 README.md CHANGELOG.md "${LEGAL[@]}" "$DOC/"
 {
   echo "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/"

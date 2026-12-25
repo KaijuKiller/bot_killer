@@ -785,6 +785,26 @@ pub fn ollama_detail(m: &RemoteModel) -> RemoteDetail {
     d
 }
 
+/// Removes an installed model through the local Ollama daemon (`DELETE /api/delete`).
+pub fn ollama_delete(host: &str, model: &str) -> Result<()> {
+    let url = format!("{}/api/delete", host.trim_end_matches('/'));
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .proxy(None)
+        .http_status_as_error(false)
+        .timeout_connect(Some(Duration::from_secs(10)))
+        .timeout_global(Some(Duration::from_secs(60)))
+        .build()
+        .into();
+    let resp = agent
+        .delete(&url)
+        .force_send_body()
+        .send_json(serde_json::json!({ "model": model }))
+        .map_err(|_| {
+            anyhow::anyhow!("Ollama daemon not reachable at {host} (is `ollama serve` running?)")
+        })?;
+    check(Ok(resp)).map(|_| ())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

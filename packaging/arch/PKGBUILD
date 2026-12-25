@@ -17,6 +17,7 @@ package() {
   cd "bot_killer-${pkgver}-linux-x86_64"
   install -Dm755 bot_killer "$pkgdir/usr/bin/bot_killer"
   install -Dm644 bot_killer.desktop "$pkgdir/usr/share/applications/bot_killer.desktop"
+  install -Dm644 bot_killer.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/bot_killer.svg"
   install -Dm644 README.md CHANGELOG.md -t "$pkgdir/usr/share/doc/bot_killer/"
   install -Dm644 LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt -t "$pkgdir/usr/share/licenses/bot_killer/"
 }

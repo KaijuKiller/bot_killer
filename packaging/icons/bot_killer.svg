@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<!-- bot_killer app icon in the Entropy_OS icon style (OS10): 256-unit grid,
+     Bright tile, screen outline in accent, the bot glyph in bright, one fg detail. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>bot_killer</title>
+  <rect width="256" height="256" fill="#080404"/>
+  <path d="M31 57h194v142H31z" fill="#080404" stroke="#e11622" stroke-width="14" stroke-linejoin="miter"/>
+  <path d="M86 104h84v72H86z" fill="none" stroke="#ff4e4e" stroke-width="12" stroke-linejoin="miter"/>
+  <rect x="122" y="84" width="12" height="20" fill="#ff4e4e"/>
+  <rect x="114" y="76" width="28" height="12" fill="#ff4e4e"/>
+  <rect x="104" y="124" width="18" height="18" fill="#ff4e4e"/>
+  <rect x="134" y="124" width="18" height="18" fill="#ff4e4e"/>
+  <rect x="108" y="154" width="40" height="10" fill="#ece2e2"/>
+</svg>

@@ -11,7 +11,7 @@ happen. For download problems, the full error from the Downloads page (or the ou
 
 ## Development
 
-Requires Rust 1.88 or newer.
+Requires Rust 1.90 or newer.
 
 ```bash
 cargo run                    # interactive UI
