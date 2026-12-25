@@ -27,6 +27,9 @@ All notable changes to bot_killer are listed here. Versions follow [Semantic Ver
 - `F1` help everywhere; `Ctrl+Q` quits from anywhere; `Esc` goes back and no longer quits.
 
 ### Security
+- Updated `serde_json` to 1.0.157 (RUSTSEC-2026-0650, RUSTSEC-2026-0649, RUSTSEC-2026-0659). The first is a
+  stack overflow when parsing deeply nested JSON, which bot_killer reads from Hugging Face and ollama.com.
+- Updated `serde` past a yanked release.
 - Updated `url` to 2.5.9 (RUSTSEC-2026-0592). bot_killer never calls the affected function, so 1.0.1 is not
   exploitable through it.
 - Updated ratatui to 0.30, which brings `lru` 0.18 and fixes two soundness advisories (RUSTSEC-2026-0002,
