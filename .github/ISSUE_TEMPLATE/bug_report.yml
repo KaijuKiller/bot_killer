@@ -14,7 +14,7 @@ body:
     attributes:
       label: bot_killer version
       description: Output of `bot_killer --version`
-      placeholder: bot_killer 1.0.1
+      placeholder: bot_killer 1.1.0
     validations:
       required: true
   - type: dropdown

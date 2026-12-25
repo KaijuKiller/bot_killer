@@ -4,6 +4,8 @@ All notable changes to bot_killer are listed here. Versions follow [Semantic Ver
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-25
+
 ### Added
 - New look following the Entropy style guide: square borders, a header box with buttons, numbered filter tabs,
   a status bar and a key-hint footer on every screen. Options, help and confirmations open as popups.
